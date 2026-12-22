@@ -26,10 +26,12 @@ const OUT_DIR = path.join(REPO_ROOT, "docs", "assets", "screenshots");
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const TEST_EMAIL = "e2e@jobcopilot.test";
 const TEST_PASSWORD = process.env.E2E_PASSWORD ?? "";
-// 1600 wide gives the 7-column kanban enough room that the empty-state hints
-// don't overflow into adjacent columns; 900 tall covers the application
-// detail above the fold (header + tabs + Job Description + Requirements).
-const VIEWPORT = { width: 1600, height: 900 };
+// At 1600 wide the 7-column kanban was cut off after the sixth column and the
+// column headers overlapped, so the window is 1776 wide, where all seven
+// columns fit at full width. 999 tall keeps the 16:9 shape of the other
+// pictures and covers the application detail above the fold (header + tabs +
+// Job Description + Requirements).
+const VIEWPORT = { width: 1776, height: 999 };
 
 async function settle(page: Page) {
   await page.waitForTimeout(800);
