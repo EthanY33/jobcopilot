@@ -23,6 +23,11 @@ export default defineConfig({
   use: {
     baseURL: E2E_BASE_URL,
     trace: "on-first-retry",
+    // A Claude cloud session sets CHROME_PATH to its own Chrome, and can't reach
+    // Playwright's download host by default. Unset, Playwright uses its Chromium.
+    ...(process.env.CHROME_PATH
+      ? { launchOptions: { executablePath: process.env.CHROME_PATH } }
+      : {}),
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
