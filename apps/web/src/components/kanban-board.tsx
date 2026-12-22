@@ -57,7 +57,7 @@ function KanbanColumn({ status, cards }: { status: ApplicationStatus; cards: App
         >
           {cards.length === 0 ? (
             <div className="flex h-[100px] items-center justify-center rounded-md border border-dashed border-border/50">
-              <span className="font-sans text-xs italic text-muted-foreground/60">
+              <span className="font-sans text-xs italic text-muted-foreground/80">
                 {EMPTY_HINTS[status]}
               </span>
             </div>
