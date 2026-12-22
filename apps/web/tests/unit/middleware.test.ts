@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { middleware } from "@/middleware";
+import { config, middleware } from "@/middleware";
 
 // No Supabase project is contacted: fetch is stubbed with a minimal GoTrue.
 const SUPABASE_URL = "http://127.0.0.1:54321";
@@ -363,5 +363,19 @@ describe("middleware sign-in allowlist", () => {
     stubGoTrue();
     const res = await middleware(request("/dashboard"));
     expect(loginTarget(res)).toBe("/login");
+  });
+});
+
+// The route handlers only check that somebody is signed in. The allowlist and
+// the cross-site check live here, so a path the matcher misses has neither.
+describe("the matcher", () => {
+  const covers = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+
+  it.each(["/", "/dashboard", "/api/applications", "/api/postings/extract"])("covers %s", (path) => {
+    expect(covers(path)).toBe(true);
+  });
+
+  it("leaves the auth callback alone", () => {
+    expect(covers("/api/auth/callback")).toBe(false);
   });
 });

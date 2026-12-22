@@ -1,12 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "turbo.json"],
+  "globalPassThroughEnv": ["*_PROXY", "*_proxy", "NODE_EXTRA_CA_CERTS"],
   "tasks": {
     "generate": {
       "cache": false
     },
     "build": {
       "dependsOn": ["^build", "^generate"],
-      "outputs": [".next/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": {
       "cache": false,

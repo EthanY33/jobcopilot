@@ -1,0 +1,27 @@
+# The files that decide what passes.
+/.github/                       @EthanY33
+/.claude/                       @EthanY33
+/scripts/                       @EthanY33
+*.test.*                        @EthanY33
+/apps/web/tests/                @EthanY33
+/apps/web/vitest.*              @EthanY33
+/apps/web/playwright.config.ts  @EthanY33
+/apps/web/.eslintrc.json        @EthanY33
+/apps/web/package.json          @EthanY33
+/apps/web/tsconfig.json         @EthanY33
+/apps/web/next.config.*         @EthanY33
+/package.json                   @EthanY33
+/turbo.json                     @EthanY33
+/tsconfig.base.json             @EthanY33
+/patches/                       @EthanY33
+/REVIEW.md                      @EthanY33
+
+# Risky paths: who gets in, whose rows they see, what the server fetches and
+# what goes to Claude on the owner's key.
+/apps/web/src/middleware.ts     @EthanY33
+/apps/web/src/lib/auth/         @EthanY33
+/apps/web/src/lib/supabase/     @EthanY33
+/apps/web/src/lib/scraper.ts    @EthanY33
+/apps/web/src/app/api/          @EthanY33
+/packages/db/                   @EthanY33
+/packages/prompts/              @EthanY33
