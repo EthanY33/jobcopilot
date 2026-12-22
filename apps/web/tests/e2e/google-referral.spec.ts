@@ -82,7 +82,7 @@ test("ship criterion: apply to Google YouTube referral end-to-end", async ({ pag
     .locator("div.uppercase", { hasText: /^Applied$/ })
     .first();
   // Walk to the column root: header is wrapped in a flex header div, which
-  // sits inside the column root (min-w-[200px] space-y-2).
+  // sits inside the column root (space-y-2).
   const appliedColumn = appliedHeader.locator("xpath=ancestor::div[2]");
   await expect(
     appliedColumn.getByText(/Applications Engineer/i),

@@ -43,7 +43,7 @@ interface AppRow {
 function KanbanColumn({ status, cards }: { status: ApplicationStatus; cards: AppRow[] }) {
   const { setNodeRef } = useDroppable({ id: status });
   return (
-    <div className="min-w-[200px] space-y-2">
+    <div className="space-y-2">
       <div className="flex items-center justify-between px-1">
         <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
           {STATUS_LABELS[status]}
@@ -57,7 +57,7 @@ function KanbanColumn({ status, cards }: { status: ApplicationStatus; cards: App
         >
           {cards.length === 0 ? (
             <div className="flex h-[100px] items-center justify-center rounded-md border border-dashed border-border/50">
-              <span className="font-sans text-xs italic text-muted-foreground/60">
+              <span className="font-sans text-xs italic text-muted-foreground/80">
                 {EMPTY_HINTS[status]}
               </span>
             </div>
@@ -157,7 +157,11 @@ export function KanbanBoard() {
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-      <div className="grid grid-cols-7 gap-3 overflow-x-auto pb-2">
+      {/* The minimum is on the tracks, because a column that's wider than its track
+          covers the next one. At 188px all seven fit in a window of 1692px. In a narrower
+          one the board scrolls: w-0 min-w-full keeps it from widening the page, and
+          relative keeps the cards' sr-only buttons inside it. */}
+      <div className="relative grid w-0 min-w-full grid-cols-[repeat(7,minmax(188px,1fr))] gap-3 overflow-x-auto pb-2">
         {APPLICATION_STATUSES.map((status) => (
           <KanbanColumn key={status} status={status} cards={grouped.get(status) ?? []} />
         ))}

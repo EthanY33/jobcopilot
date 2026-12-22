@@ -82,7 +82,7 @@ grep -E "\[(setup|chromium)\]|passed|failed" /tmp/e2e.log
 
 It takes about a minute, and `/tmp/e2e.log` has the details. It starts its own server on :3100, so the one on :3000 has to stop first: both write to `apps/web/.next`. One worker, because the tests share one account.
 
-On master two of the nine fail, both on color contrast: the marketing page's footer and the empty columns in `/tracker`. The rest have to pass.
+All of them have to pass.
 
 ## Stop it
 

@@ -295,7 +295,7 @@ Visual + motion only — no feature additions.
 - Same 7 columns. Refactored cards, headers, empty states.
 - Single `OrbBackground` positioned `fixed inset-0 z-[-1] pointer-events-none` (viewport-fixed; doesn't scroll with the horizontal grid).
 - DragOverlay rendering: `<DragOverlay>` wraps `<ApplicationCard ...preview />` (or shared subcomponent) with `scale(1.02) rotate(1deg) shadow-2xl` styling on the wrapper.
-- Empty columns: 1px dashed `--border` outline at 50% opacity, centered italicized `small` Inter text at 60% opacity (e.g., "no applications in this stage"). No icon, no button.
+- Empty columns: 1px dashed `--border` outline at 50% opacity, centered italicized `small` Inter text at 80% opacity, because 60% is below the 4.5:1 contrast minimum (e.g., "no applications in this stage"). No icon, no button.
 
 ### `/applications/[id]` (Phase C)
 
