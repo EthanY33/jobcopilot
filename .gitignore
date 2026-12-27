@@ -18,3 +18,4 @@ apps/web/.brand-build/
 .thryv-onboard/
 .serena/
 .claude/settings.local.json
+marketing/*.mp4

@@ -1,0 +1,1248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>JobCopilot — Phase 1 Shipped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* JobCopilot brand tokens — dark default per redesign spec
+   * (docs/specs/2026-05-05-ui-redesign-design.md). HSL strings for parity
+   * with the app's globals.css; gradient brand uses violet → azure. */
+  :root {
+    --background:        hsl(240, 23%, 5%);
+    --background-deep:   hsl(240, 26%, 3%);
+    --foreground:        hsl(240, 14%, 96%);
+    --card:              hsl(240, 17%, 9%);
+    --card-elev:         hsl(240, 18%, 12%);
+    --popover:           hsl(240, 16%, 11%);
+    --primary:           hsl(258, 90%, 66%);
+    --accent:            hsl(215, 95%, 56%);
+    --muted:             hsl(240, 13%, 14%);
+    --muted-fg:          hsl(240, 10%, 70%);
+    --border:            hsl(240, 14%, 16%);
+    --border-soft:       hsl(240, 14%, 12%);
+
+    --brand-violet:      hsl(258, 90%, 66%);
+    --brand-azure:       hsl(215, 95%, 56%);
+    --gradient-brand:    linear-gradient(135deg, hsl(258, 90%, 66%), hsl(215, 95%, 56%));
+    --gradient-brand-soft: linear-gradient(135deg,
+                            hsla(258, 90%, 66%, 0.18),
+                            hsla(215, 95%, 56%, 0.18));
+
+    --shadow:            0 8px 32px hsla(240, 30%, 2%, 0.45);
+    --shadow-strong:     0 24px 56px hsla(240, 30%, 2%, 0.65);
+    --glow-violet:       0 0 80px hsla(258, 90%, 60%, 0.18);
+    --glow-azure:        0 0 80px hsla(215, 95%, 50%, 0.16);
+
+    --code-bg:           hsl(240, 22%, 7%);
+    --code-bar:          hsl(240, 18%, 11%);
+    --code-fg:           hsl(240, 14%, 92%);
+    --code-dim:          hsl(240, 8%, 50%);
+    --code-key:          hsl(258, 80%, 75%);
+    --code-str:          hsl(165, 60%, 65%);
+    --code-fn:           hsl(195, 75%, 70%);
+    --code-com:          hsl(240, 8%, 42%);
+    --code-typed:        hsl(240, 14%, 96%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  /* Authored 720x720; recorder scales by __atelierScale (1.5x → 1080x1080). */
+  .stage {
+    position: relative;
+    width: 720px; height: 720px;
+    transform-origin: 0 0;
+    overflow: hidden;
+    background: var(--background);
+  }
+
+  /* Drifting gradient orb — JobCopilot's signature ambient background */
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .orb.violet {
+    width: 480px; height: 480px;
+    background: radial-gradient(circle,
+      hsla(258, 90%, 60%, 0.42) 0%,
+      hsla(258, 90%, 60%, 0.0) 60%);
+    top: -120px; left: -160px;
+  }
+  .orb.azure {
+    width: 540px; height: 540px;
+    background: radial-gradient(circle,
+      hsla(215, 95%, 50%, 0.38) 0%,
+      hsla(215, 95%, 50%, 0.0) 60%);
+    bottom: -180px; right: -180px;
+  }
+
+  /* Subtle film grain — keeps dark from looking flat */
+  .grain {
+    position: absolute; inset: 0;
+    opacity: 0.05;
+    pointer-events: none;
+    background-image: radial-gradient(circle, hsl(240, 14%, 96%) 1px, transparent 1px);
+    background-size: 3px 3px;
+    mix-blend-mode: screen;
+  }
+
+  /* Wipe transition layer */
+  .wipe {
+    position: absolute;
+    inset: 0;
+    background: var(--gradient-brand);
+    transform: translateX(-101%);
+    z-index: 999;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  /* Beat containers */
+  .beat {
+    position: absolute; inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+
+  /* === BEAT 1 — HOOK ============================================ */
+  .b-hook {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 0 56px;
+  }
+  .b-hook .line-a {
+    font-family: 'Geist', sans-serif;
+    font-size: 60px; font-weight: 600;
+    letter-spacing: -0.028em;
+    color: var(--foreground);
+    text-align: center;
+    line-height: 1.06; margin-bottom: 16px;
+    opacity: 0;
+  }
+  .b-hook .line-b {
+    font-family: 'Geist', sans-serif;
+    font-size: 52px; font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--muted-fg);
+    text-align: center;
+    line-height: 1.08; margin-bottom: 60px;
+    opacity: 0;
+  }
+  .b-hook .lockup-row {
+    display: flex; align-items: center; gap: 12px;
+    opacity: 0;
+  }
+  .b-hook .lockup-row .logo-mark {
+    width: 28px; height: 28px;
+    flex-shrink: 0;
+  }
+  .b-hook .lockup-row .wm {
+    font-family: 'Geist', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+  }
+  .b-hook .lockup-row .wm .grad {
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+  .b-hook .lockup-row .badge-phase {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted-fg);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    padding: 6px 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  /* === BEAT 2 — PROBLEM ========================================= */
+  .b-prob { display: flex; align-items: center; justify-content: center; }
+  .b-prob .draft {
+    position: absolute;
+    width: 220px; height: 300px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    opacity: 0; z-index: 1;
+    will-change: transform, opacity;
+  }
+  .b-prob .draft .blank {
+    height: 5px;
+    background: var(--muted);
+    border-radius: 2.5px;
+    margin-bottom: 7px;
+  }
+
+  .b-prob .jd {
+    position: relative;
+    width: 460px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0;
+    box-shadow: var(--shadow-strong), var(--glow-violet);
+    opacity: 0; z-index: 2;
+    overflow: hidden;
+    will-change: transform, opacity;
+    backdrop-filter: blur(8px);
+  }
+  .b-prob .jd .url-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px;
+    background: var(--card-elev);
+    border-bottom: 1px solid var(--border-soft);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted-fg);
+  }
+  .b-prob .jd .url-bar .lock {
+    width: 9px; height: 9px;
+    border-radius: 2px;
+    border: 1.5px solid var(--muted-fg);
+    border-bottom-width: 4px;
+    opacity: 0.6;
+  }
+  .b-prob .jd .url-bar .url {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+  .b-prob .jd .body { padding: 24px 28px 28px; }
+  .b-prob .jd .row {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+  }
+  .b-prob .jd .logo {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: var(--gradient-brand);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Geist', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+  }
+  .b-prob .jd .co-meta { flex: 1; }
+  .b-prob .jd .co-name {
+    font-family: 'Geist', sans-serif;
+    font-size: 13px; font-weight: 600;
+    color: var(--foreground);
+    letter-spacing: -0.005em;
+  }
+  .b-prob .jd .posted {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted-fg);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .b-prob .jd .title {
+    font-family: 'Geist', sans-serif;
+    font-size: 26px; font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+    margin-bottom: 6px;
+    line-height: 1.15;
+  }
+  .b-prob .jd .meta {
+    font-size: 12px;
+    color: var(--muted-fg);
+    margin-bottom: 18px;
+    font-family: 'Inter', sans-serif;
+  }
+  .b-prob .jd .salary {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    margin-bottom: 14px;
+    letter-spacing: 0.01em;
+  }
+  .b-prob .jd .about {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--muted-fg);
+    line-height: 1.5;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .b-prob .jd .reqs {
+    padding-top: 0;
+  }
+  .b-prob .jd .req {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--muted-fg);
+    margin-bottom: 6px; line-height: 1.45;
+  }
+  .b-prob .jd .req::before {
+    content: ''; flex-shrink: 0;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--brand-violet);
+    opacity: 0.7;
+    margin-top: 7px;
+  }
+  /* Scraping spinner overlay */
+  .b-prob .jd .scraping {
+    position: absolute; inset: 0;
+    background: var(--card);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .b-prob .jd .scraping .spin {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--brand-violet);
+    border-right-color: var(--brand-azure);
+    border-radius: 50%;
+    animation: spin 4.5s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+  }
+  .b-prob .jd .scraping .lbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted-fg);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* JD content reveal — sections appear progressively after scrape completes */
+  .b-prob .jd .body .reveal-block { opacity: 0; will-change: opacity, transform; }
+
+  /* === BEAT 3 — CODE & PROCESS ================================== */
+  .b-code {
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 32px;
+  }
+  .b-code .ide {
+    width: 640px;
+    background: var(--code-bg);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-strong), var(--glow-azure);
+    overflow: hidden;
+    transform: translateY(40px);
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .b-code .ide .titlebar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px;
+    background: var(--code-bar);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .b-code .ide .dot {
+    width: 11px; height: 11px; border-radius: 50%;
+  }
+  .b-code .ide .dot.r { background: hsl(0, 75%, 60%); }
+  .b-code .ide .dot.y { background: hsl(40, 85%, 60%); }
+  .b-code .ide .dot.g { background: hsl(140, 60%, 55%); }
+  .b-code .ide .file {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--code-dim);
+    margin-left: 12px;
+    letter-spacing: 0.02em;
+  }
+  .b-code .ide .body {
+    padding: 18px 22px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--code-fg);
+    line-height: 1.6;
+    min-height: 320px;
+  }
+  .b-code .line { display: block; opacity: 0; will-change: opacity; }
+  .b-code .com { color: var(--code-com); }
+  .b-code .key { color: var(--code-key); }
+  .b-code .str { color: var(--code-str); }
+  .b-code .fn  { color: var(--code-fn); }
+  .b-code .dim { color: var(--code-dim); }
+  .b-code .ind { display: inline-block; width: 16px; }
+  .b-code .stream {
+    display: block;
+    color: var(--code-typed);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-soft);
+    opacity: 0;
+  }
+  .b-code .stream .cursor {
+    display: inline-block;
+    width: 8px; height: 14px;
+    background: var(--brand-violet);
+    vertical-align: text-bottom;
+    margin-left: 1px;
+  }
+  .b-code .label-bar {
+    position: absolute;
+    top: 56px; left: 50%; transform: translateX(-50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    text-transform: uppercase;
+    letter-spacing: 0.20em;
+    opacity: 0;
+    font-weight: 600;
+  }
+
+  /* === BEAT 4 — SOLUTION ======================================== */
+  .b-sol { padding: 56px 56px; }
+  .b-sol .head {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    text-transform: uppercase;
+    letter-spacing: 0.20em;
+    margin-bottom: 14px;
+    opacity: 0;
+    font-weight: 600;
+  }
+  .b-sol .heading {
+    font-family: 'Geist', sans-serif;
+    font-size: 40px; font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+    margin-bottom: 28px;
+    line-height: 1.05;
+    opacity: 0;
+  }
+  .b-sol .heading .accent {
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+  .b-sol .panels {
+    display: flex; flex-direction: column;
+    gap: 14px;
+  }
+  .b-sol .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transform: translateX(-60px);
+    will-change: transform, opacity, box-shadow, border-color;
+  }
+  .b-sol .panel.hot {
+    border-color: transparent;
+    background: linear-gradient(var(--card), var(--card)) padding-box,
+                var(--gradient-brand) border-box;
+    box-shadow: var(--shadow), var(--glow-violet);
+  }
+  .b-sol .panel .row {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .b-sol .panel .badge {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--muted-fg);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .b-sol .panel.hot .badge {
+    background: var(--gradient-brand);
+    color: white;
+  }
+  .b-sol .panel .meta { flex: 1; }
+  .b-sol .panel .name {
+    font-family: 'Geist', sans-serif;
+    font-size: 16px; font-weight: 600;
+    letter-spacing: -0.012em;
+    color: var(--foreground);
+    margin-bottom: 4px;
+  }
+  .b-sol .panel .desc {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--muted-fg);
+    line-height: 1.45;
+  }
+  .b-sol .panel .preview {
+    margin-top: 12px;
+    border-top: 1px solid var(--border-soft);
+    padding-top: 10px;
+    font-family: 'Inter', sans-serif;
+  }
+  /* Drafter: cover-letter excerpt with caret */
+  .b-sol .panel .cl-text {
+    font-size: 12px;
+    color: var(--foreground);
+    line-height: 1.5;
+    font-style: italic;
+    opacity: 0.95;
+  }
+  .b-sol .panel .cl-text .caret {
+    display: inline-block;
+    width: 6px; height: 12px;
+    background: var(--brand-violet);
+    vertical-align: text-bottom;
+    margin-left: 2px;
+  }
+  /* Bullets: before/after diff */
+  .b-sol .panel .diff-row {
+    display: flex; gap: 6px;
+    font-size: 11px;
+    line-height: 1.45;
+    padding: 4px 8px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .b-sol .panel .diff-row .marker { flex-shrink: 0; font-weight: 600; }
+  .b-sol .panel .diff-row.before {
+    background: hsla(0, 60%, 30%, 0.18);
+    color: hsla(0, 50%, 80%, 0.9);
+    text-decoration: line-through;
+    text-decoration-color: hsla(0, 50%, 60%, 0.5);
+  }
+  .b-sol .panel .diff-row.before .marker { color: hsl(0, 60%, 70%); }
+  .b-sol .panel .diff-row.after {
+    background: hsla(140, 50%, 30%, 0.18);
+    color: hsl(140, 40%, 80%);
+  }
+  .b-sol .panel .diff-row.after .marker { color: hsl(140, 60%, 65%); }
+  /* Timeline: events with timestamps */
+  .b-sol .panel .tl-event {
+    display: flex; gap: 12px; align-items: baseline;
+    font-size: 11px;
+    color: var(--muted-fg);
+    line-height: 1.5;
+    margin-bottom: 4px;
+  }
+  .b-sol .panel .tl-event .ts {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--brand-azure);
+    flex-shrink: 0;
+    letter-spacing: 0.04em;
+    min-width: 36px;
+  }
+  .b-sol .panel .tl-event .lbl {
+    color: var(--foreground);
+    font-family: 'Inter', sans-serif;
+  }
+  .b-sol .panel .tl-event .check {
+    color: hsl(140, 60%, 65%);
+    margin-left: 4px;
+    font-weight: 700;
+  }
+
+  /* === BEAT 5 — PAYOFF ========================================== */
+  .b-pay {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .b-pay .reveal {
+    position: absolute;
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: var(--gradient-brand);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+    z-index: 0;
+    filter: blur(40px);
+    will-change: transform, opacity;
+  }
+  .b-pay .check {
+    position: relative;
+    width: 92px; height: 92px;
+    border-radius: 50%;
+    background: var(--gradient-brand);
+    display: flex; align-items: center; justify-content: center;
+    color: white;
+    font-size: 46px;
+    line-height: 1;
+    font-weight: 500;
+    margin-bottom: 32px;
+    box-shadow: 0 16px 48px hsla(258, 90%, 60%, 0.40),
+                var(--glow-violet);
+    opacity: 0;
+    z-index: 1;
+    will-change: transform, opacity;
+  }
+  .b-pay .label {
+    font-family: 'Geist', sans-serif;
+    font-size: 38px; font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+    text-align: center;
+    line-height: 1.1; margin-bottom: 12px;
+    opacity: 0; z-index: 1;
+  }
+  .b-pay .sub {
+    font-family: 'Inter', sans-serif;
+    font-size: 16px;
+    color: var(--muted-fg);
+    text-align: center;
+    margin-bottom: 32px;
+    opacity: 0; z-index: 1;
+    max-width: 540px;
+    line-height: 1.5;
+  }
+  .b-pay .stats {
+    display: flex; gap: 10px;
+    flex-wrap: wrap; justify-content: center;
+    max-width: 580px;
+    z-index: 1;
+  }
+  .b-pay .stats .stat {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted-fg);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+
+  /* === BEAT 6 — CTA ============================================= */
+  .b-cta {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px;
+  }
+  .b-cta .lockup-large {
+    display: flex; align-items: center;
+    gap: 18px;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+  .b-cta .logo-mark {
+    width: 64px; height: 64px;
+    flex-shrink: 0;
+  }
+  .b-cta .word {
+    font-family: 'Geist', sans-serif;
+    font-size: 88px; font-weight: 700;
+    letter-spacing: -0.028em;
+    color: var(--foreground);
+    line-height: 0.95;
+  }
+  .b-cta .word .grad {
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+  .b-cta .tag {
+    font-family: 'Geist', sans-serif;
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--muted-fg);
+    letter-spacing: -0.012em;
+    margin-top: 16px;
+    opacity: 0;
+  }
+  .b-cta .url {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    background: var(--gradient-brand);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    letter-spacing: 0.02em;
+    margin-top: 10px;
+    font-weight: 500;
+    opacity: 0;
+  }
+</style>
+
+<!-- JobCopilot logo SVG defs (per design spec section 3 — gradient knockout
+     orbit). Define once, referenced by <use> elsewhere. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%"   stop-color="hsl(258, 90%, 66%)"/>
+      <stop offset="100%" stop-color="hsl(215, 95%, 56%)"/>
+    </linearGradient>
+    <mask id="brand-mask">
+      <rect x="0" y="0" width="120" height="120" rx="26" fill="#fff"/>
+      <g transform="rotate(-22 60 60)">
+        <ellipse cx="60" cy="60" rx="34" ry="10"
+                 fill="none" stroke="#000" stroke-width="3.5"/>
+        <circle cx="26" cy="60" r="10" fill="#000"/>
+        <circle cx="94" cy="60" r="10" fill="#000"/>
+      </g>
+    </mask>
+    <symbol id="brand-mark" viewBox="0 0 120 120">
+      <rect x="0" y="0" width="120" height="120" rx="26"
+            fill="url(#brand-grad)" mask="url(#brand-mask)"/>
+    </symbol>
+  </defs>
+</svg>
+</head>
+<body>
+<div class="stage" id="stage">
+  <!-- Ambient gradient orbs (drift gently across the whole reel) -->
+  <div class="orb violet" id="orbV"></div>
+  <div class="orb azure"  id="orbA"></div>
+  <div class="grain"></div>
+
+  <!-- BEAT 1 — HOOK -->
+  <div class="beat b-hook" id="bHook">
+    <div class="line-a">The cover letter was due.</div>
+    <div class="line-b">I had a blank page.</div>
+    <div class="lockup-row">
+      <svg class="logo-mark" viewBox="0 0 120 120" aria-hidden="true">
+        <use href="#brand-mark"/>
+      </svg>
+      <span class="wm">job<span class="grad">copilot</span></span>
+      <span class="badge-phase">PHASE 1 · SHIPPED</span>
+    </div>
+  </div>
+
+  <!-- BEAT 2 — PROBLEM -->
+  <div class="beat b-prob" id="bProb">
+    <div class="draft" id="d1"><div class="blank" style="width:55%"></div><div class="blank" style="width:90%"></div><div class="blank" style="width:82%"></div><div class="blank" style="width:50%"></div><div class="blank" style="width:75%"></div><div class="blank" style="width:88%"></div><div class="blank" style="width:62%"></div></div>
+    <div class="draft" id="d2"><div class="blank" style="width:60%"></div><div class="blank" style="width:85%"></div><div class="blank" style="width:78%"></div><div class="blank" style="width:55%"></div><div class="blank" style="width:90%"></div><div class="blank" style="width:70%"></div><div class="blank" style="width:80%"></div></div>
+    <div class="draft" id="d3"><div class="blank" style="width:48%"></div><div class="blank" style="width:88%"></div><div class="blank" style="width:75%"></div><div class="blank" style="width:60%"></div><div class="blank" style="width:82%"></div><div class="blank" style="width:54%"></div><div class="blank" style="width:90%"></div></div>
+    <div class="draft" id="d4"><div class="blank" style="width:65%"></div><div class="blank" style="width:80%"></div><div class="blank" style="width:88%"></div><div class="blank" style="width:48%"></div><div class="blank" style="width:72%"></div><div class="blank" style="width:85%"></div><div class="blank" style="width:58%"></div></div>
+    <div class="draft" id="d5"><div class="blank" style="width:52%"></div><div class="blank" style="width:88%"></div><div class="blank" style="width:73%"></div><div class="blank" style="width:60%"></div><div class="blank" style="width:80%"></div><div class="blank" style="width:90%"></div><div class="blank" style="width:62%"></div></div>
+    <div class="draft" id="d6"><div class="blank" style="width:70%"></div><div class="blank" style="width:82%"></div><div class="blank" style="width:88%"></div><div class="blank" style="width:54%"></div><div class="blank" style="width:75%"></div><div class="blank" style="width:65%"></div><div class="blank" style="width:90%"></div></div>
+    <div class="draft" id="d7"><div class="blank" style="width:58%"></div><div class="blank" style="width:90%"></div><div class="blank" style="width:78%"></div><div class="blank" style="width:48%"></div><div class="blank" style="width:85%"></div><div class="blank" style="width:72%"></div><div class="blank" style="width:80%"></div></div>
+    <div class="draft" id="d8"><div class="blank" style="width:62%"></div><div class="blank" style="width:78%"></div><div class="blank" style="width:90%"></div><div class="blank" style="width:55%"></div><div class="blank" style="width:82%"></div><div class="blank" style="width:60%"></div><div class="blank" style="width:88%"></div></div>
+    <div class="jd" id="jd">
+      <div class="url-bar">
+        <span class="lock"></span>
+        <span class="url">jobs.deel.com/domyn-spa/job-details/...</span>
+      </div>
+      <div class="scraping" id="jdScrape">
+        <div class="spin"></div>
+        <div class="lbl">scraping job description…</div>
+      </div>
+      <div class="body">
+        <div class="row reveal-block" id="jdRow1">
+          <div class="logo">D</div>
+          <div class="co-meta">
+            <div class="co-name">Domyn (via Deel)</div>
+            <div class="posted">Posted 4 days ago · Milan / Remote</div>
+          </div>
+        </div>
+        <div class="title reveal-block" id="jdRow2">Senior Frontend Engineer</div>
+        <div class="meta reveal-block" id="jdRow3">Financial AI · Full-time · TypeScript · Next.js 14 · App Router</div>
+        <div class="salary reveal-block" id="jdRow4">$140k – $180k · equity · stock options</div>
+        <div class="about reveal-block" id="jdRow5">Build the UI surface for Domyn-hosted models used by banks, insurers, and asset managers. Full ownership of data, models, IP.</div>
+        <div class="reqs">
+          <div class="req reveal-block" id="jdReq1">5+ yrs React/Next.js in production, App Router + RSC fluency</div>
+          <div class="req reveal-block" id="jdReq2">Shipped AI-integrated features — LLM tool use, streaming UIs, eval loops</div>
+          <div class="req reveal-block" id="jdReq3">Comfort owning the design-to-prod loop in regulated industries</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BEAT 3 — CODE & PROCESS -->
+  <div class="beat b-code" id="bCode">
+    <div class="label-bar" id="codeLabel">BEHIND THE DRAFT</div>
+    <div class="ide">
+      <div class="titlebar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="file">jobcopilot/lib/draft.ts</span>
+      </div>
+      <div class="body">
+        <span class="line" id="cl1"><span class="com">// 1. scrape the JD</span></span>
+        <span class="line" id="cl2"><span class="key">const</span> jd = <span class="key">await</span> <span class="fn">scrapeJobPosting</span>(url);</span>
+        <span class="line" id="cl3"><span class="dim">  ↳ extracted 1,247 tokens</span></span>
+        <span class="line" id="cl4">&nbsp;</span>
+        <span class="line" id="cl5"><span class="com">// 2. build the prompt with profile + JD</span></span>
+        <span class="line" id="cl6"><span class="key">const</span> messages = <span class="fn">buildPrompt</span>({ profile, jd, variant });</span>
+        <span class="line" id="cl7">&nbsp;</span>
+        <span class="line" id="cl8"><span class="com">// 3. stream the cover letter from Sonnet 4.6</span></span>
+        <span class="line" id="cl9"><span class="key">const</span> stream = <span class="key">await</span> anthropic.messages.<span class="fn">stream</span>({</span>
+        <span class="line" id="cl10"><span class="ind"></span>model: <span class="str">'claude-sonnet-4-6'</span>,</span>
+        <span class="line" id="cl11"><span class="ind"></span>messages,</span>
+        <span class="line" id="cl12"><span class="ind"></span>cache_control: { type: <span class="str">'ephemeral'</span> },</span>
+        <span class="line" id="cl13">});</span>
+        <div class="stream" id="streamBox">
+          <span id="typed"></span><span class="cursor" id="cursor"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BEAT 4 — SOLUTION -->
+  <div class="beat b-sol" id="bSol">
+    <div class="head">PHASE 1 · SHIPPED 2026-05-04</div>
+    <div class="heading"><span class="accent">AI drafts.</span><br/>You review.</div>
+    <div class="panels">
+      <div class="panel" id="p1">
+        <div class="row">
+          <div class="badge">CL</div>
+          <div class="meta">
+            <div class="name">Cover-letter drafter</div>
+            <div class="desc">Sonnet 4.6 drafts against your profile + the JD. Versioned. Edit any line.</div>
+          </div>
+        </div>
+        <div class="preview">
+          <div class="cl-text">"Dear Domyn. Three years ago I shipped a Next.js dashboard end-to-end, App Router on day one. Now I want to build UI for a regulated-industry AI product."</div>
+        </div>
+      </div>
+      <div class="panel" id="p2">
+        <div class="row">
+          <div class="badge">RB</div>
+          <div class="meta">
+            <div class="name">Resume bullet suggester</div>
+            <div class="desc">Side-by-side rewrites per JD keyword. Keep what's true. Cut overclaim.</div>
+          </div>
+        </div>
+        <div class="preview">
+          <div class="diff-row before"><span class="marker">−</span><span>Built a React dashboard with charts</span></div>
+          <div class="diff-row after"><span class="marker">+</span><span>Shipped 14-component design system across 6 pages, App Router + RSC, 96% tests</span></div>
+        </div>
+      </div>
+      <div class="panel" id="p3">
+        <div class="row">
+          <div class="badge">TL</div>
+          <div class="meta">
+            <div class="name">Application timeline</div>
+            <div class="desc">Every draft, every edit, every status change. Versioned and pinned.</div>
+          </div>
+        </div>
+        <div class="preview">
+          <div class="tl-event"><span class="ts">12:34</span><span class="lbl">Cover letter v1 drafted (Sonnet 4.6)</span></div>
+          <div class="tl-event"><span class="ts">12:38</span><span class="lbl">3 resume bullets rewritten</span></div>
+          <div class="tl-event"><span class="ts">12:42</span><span class="lbl">Submitted on Deel</span><span class="check">✓</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BEAT 5 — PAYOFF -->
+  <div class="beat b-pay" id="bPay">
+    <div class="reveal" id="reveal"></div>
+    <div class="check" id="check">✓</div>
+    <div class="label">Real Deel application.</div>
+    <div class="sub">Submitted end-to-end. The model never touched the submit button.</div>
+    <div class="stats">
+      <span class="stat" id="st1">Sonnet 4.6</span>
+      <span class="stat" id="st2">17 tasks</span>
+      <span class="stat" id="st3">E2E ship gate</span>
+      <span class="stat" id="st4">prompt caching</span>
+    </div>
+  </div>
+
+  <!-- BEAT 6 — CTA -->
+  <div class="beat b-cta" id="bCta">
+    <div class="lockup-large">
+      <svg class="logo-mark" viewBox="0 0 120 120" aria-hidden="true">
+        <use href="#brand-mark"/>
+      </svg>
+      <span class="word">job<span class="grad">copilot</span></span>
+    </div>
+    <div class="tag">Co-pilot, not auto-pilot.</div>
+    <div class="url">github.com/EthanY33</div>
+  </div>
+
+  <div class="wipe" id="wipe"></div>
+</div>
+
+<script type="module">
+  import { DURATION_SEC, PHASE, TRANSITION_SEC } from './timeline.mjs';
+
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => t < 0.5
+    ? 4 * t * t * t
+    : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOutBack = (t) => {
+    const c = 1.70158;
+    return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+  };
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const fade = (t, a, b, ease = easeOut) => {
+    if (t <= a) return 0;
+    if (t >= b) return 1;
+    return ease((t - a) / (b - a));
+  };
+
+  function beatVis(t, start, end, kind = 'slideUp') {
+    if (t < start - 0.01) return { active: false, x: 0, y: 0, s: 1, op: 0 };
+    if (t > end + 0.01) return { active: false, x: 0, y: 0, s: 1, op: 0 };
+    const inDur  = TRANSITION_SEC;
+    const outDur = TRANSITION_SEC;
+    let inK  = clamp01((t - start) / inDur);
+    let outK = clamp01((end - t) / outDur);
+    inK  = easeInOut(inK);
+    outK = easeInOut(outK);
+    const op = inK * outK;
+    let x = 0, y = 0, s = 1;
+    switch (kind) {
+      case 'slideUp':
+        y = (1 - inK) * 36 + (1 - outK) * -28;
+        break;
+      case 'slideLeft':
+        x = (1 - inK) * 80 + (1 - outK) * -60;
+        break;
+      case 'slideRight':
+        x = (1 - inK) * -80 + (1 - outK) * 60;
+        break;
+      case 'scaleIn':
+        s = 0.92 + inK * 0.08;
+        s -= (1 - outK) * 0.04;
+        break;
+      case 'fade':
+      default:
+        break;
+    }
+    return { active: true, x, y, s, op };
+  }
+
+  function applyBeat(el, vis) {
+    el.style.opacity = vis.op;
+    el.style.transform = `translate(${vis.x}px, ${vis.y}px) scale(${vis.s})`;
+  }
+
+  function render(t) {
+    // Drifting orbs — always running, slow parallax
+    {
+      const orbV = document.getElementById('orbV');
+      const orbA = document.getElementById('orbA');
+      const tt = t / DURATION_SEC;
+      const dxV = Math.sin(t * 0.16) * 60;
+      const dyV = Math.cos(t * 0.11) * 40;
+      orbV.style.transform = `translate(${dxV}px, ${dyV}px)`;
+      const dxA = Math.cos(t * 0.13) * 70;
+      const dyA = Math.sin(t * 0.09) * 50;
+      orbA.style.transform = `translate(${dxA}px, ${dyA}px)`;
+    }
+
+    // Wipe transition (CODE → SOL boundary)
+    {
+      const w = document.getElementById('wipe');
+      const wStart = PHASE.SOL_IN - 0.4;
+      const wEnd   = PHASE.SOL_IN + 0.4;
+      if (t >= wStart && t <= wEnd) {
+        const k = (t - wStart) / (wEnd - wStart);
+        let tx;
+        if (k < 0.5) {
+          tx = lerp(-101, 0, easeInOut(k * 2));
+        } else {
+          tx = lerp(0, 101, easeInOut((k - 0.5) * 2));
+        }
+        w.style.transform = `translateX(${tx}%)`;
+      } else {
+        w.style.transform = `translateX(-101%)`;
+      }
+    }
+
+    // BEAT 1 — HOOK
+    {
+      const vis = beatVis(t, PHASE.HOOK_IN, PHASE.HOOK_OUT, 'slideUp');
+      const el = document.getElementById('bHook');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.HOOK_IN;
+        const lA = el.querySelector('.line-a');
+        const lB = el.querySelector('.line-b');
+        const lk = el.querySelector('.lockup-row');
+        const aOp = fade(tl, 0.20, 1.10);
+        lA.style.opacity = aOp;
+        lA.style.transform = `translateY(${(1 - aOp) * 16}px)`;
+        const bOp = fade(tl, 1.05, 1.95);
+        lB.style.opacity = bOp;
+        lB.style.transform = `translateY(${(1 - bOp) * 16}px)`;
+        const kOp = fade(tl, 1.95, 2.65);
+        lk.style.opacity = kOp;
+        lk.style.transform = `translateY(${(1 - kOp) * 8}px)`;
+      }
+    }
+
+    // BEAT 2 — PROBLEM
+    {
+      const vis = beatVis(t, PHASE.PROB_IN, PHASE.PROB_OUT, 'scaleIn');
+      const el = document.getElementById('bProb');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.PROB_IN;
+
+        const jd = document.getElementById('jd');
+        const jOp = fade(tl, 0.30, 1.00);
+        jd.style.opacity = jOp;
+
+        // Slower scrape — spinner runs 0→2.60s, then dissolves over 0.55s.
+        const scrape = document.getElementById('jdScrape');
+        const scrapeEnd = 2.60;
+        const scrapeOp = tl < scrapeEnd
+          ? 1
+          : Math.max(0, 1 - (tl - scrapeEnd) / 0.55);
+        scrape.style.opacity = scrapeOp;
+
+        // Progressive JD reveal — sections appear one after another after
+        // the spinner clears. Keeps the card alive instead of static.
+        const reveals = [
+          { id: 'jdRow1', start: 3.20 },  // company row
+          { id: 'jdRow2', start: 3.70 },  // role title
+          { id: 'jdRow3', start: 4.20 },  // meta
+          { id: 'jdRow4', start: 4.70 },  // salary
+          { id: 'jdRow5', start: 5.30 },  // about-the-role line
+          { id: 'jdReq1', start: 6.20 },  // req 1
+          { id: 'jdReq2', start: 6.85 },  // req 2
+          { id: 'jdReq3', start: 7.50 },  // req 3
+        ];
+        for (const cfg of reveals) {
+          const node = document.getElementById(cfg.id);
+          if (!node) continue;
+          const op = fade(tl, cfg.start, cfg.start + 0.45);
+          node.style.opacity = op;
+          node.style.transform = `translateY(${(1 - op) * 8}px)`;
+        }
+
+        // 8 drafts, continuous parallax — last draft ends ~12.1s, just before
+        // the beat dissolves at 13.5s. Lanes alternate; rotation alternates;
+        // direction alternates. No dead air on the background.
+        const drafts = [
+          { id: 'd1', start: 0.40, fromX: -260, toX:  720, y:  40,  rot: -7 },
+          { id: 'd2', start: 1.70, fromX:  720, toX: -260, y: 180,  rot:  5 },
+          { id: 'd3', start: 3.00, fromX: -260, toX:  720, y: 320,  rot: -4 },
+          { id: 'd4', start: 4.30, fromX:  720, toX: -260, y: 460,  rot:  6 },
+          { id: 'd5', start: 5.60, fromX: -260, toX:  720, y:  80,  rot: -5 },
+          { id: 'd6', start: 6.90, fromX:  720, toX: -260, y: 240,  rot:  4 },
+          { id: 'd7', start: 8.20, fromX: -260, toX:  720, y: 400,  rot: -6 },
+          { id: 'd8', start: 9.50, fromX:  720, toX: -260, y: 540,  rot:  3 },
+        ];
+        for (const cfg of drafts) {
+          const node = document.getElementById(cfg.id);
+          const dur = 2.60;
+          const local = tl - cfg.start;
+          if (local < 0 || local > dur) {
+            node.style.opacity = 0;
+            continue;
+          }
+          const k = local / dur;
+          const op = (k < 0.18) ? (k / 0.18)
+                   : (k > 0.82) ? ((1 - k) / 0.18)
+                   : 1;
+          node.style.opacity = op * 0.65;
+          const xs = lerp(cfg.fromX, cfg.toX, easeInOut(k));
+          node.style.transform = `translate(${xs}px, ${cfg.y}px) rotate(${cfg.rot}deg)`;
+        }
+      }
+    }
+
+    // BEAT 3 — CODE
+    {
+      const vis = beatVis(t, PHASE.CODE_IN, PHASE.CODE_OUT, 'slideUp');
+      const el = document.getElementById('bCode');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.CODE_IN;
+        const ide = el.querySelector('.ide');
+        const ideOp = fade(tl, 0.10, 0.85, easeOutBack);
+        ide.style.opacity = ideOp;
+        ide.style.transform = `translateY(${(1 - ideOp) * 40}px)`;
+
+        const lbl = document.getElementById('codeLabel');
+        lbl.style.opacity = fade(tl, 0.45, 1.10);
+
+        const lineStarts = [0.85, 1.10, 1.35, 1.60, 1.95, 2.20, 2.45, 2.80, 3.10, 3.35, 3.55, 3.80, 4.05];
+        for (let i = 0; i < lineStarts.length; i++) {
+          const ln = document.getElementById(`cl${i + 1}`);
+          if (ln) ln.style.opacity = fade(tl, lineStarts[i], lineStarts[i] + 0.18);
+        }
+
+        const streamBox = document.getElementById('streamBox');
+        const streamStart = 5.20;
+        streamBox.style.opacity = fade(tl, streamStart, streamStart + 0.40);
+
+        // Type out a real cover-letter opening, then trail with "..." to
+        // signal "more is being written." Cursor stays visible at the end.
+        const headerText = 'Dear Domyn, I shipped a Next.js dashboard end-to-end with App Router on day one';
+        const charsPerSec = 32;
+        const typingDur = headerText.length / charsPerSec; // ~2.5s
+        const typeStart = streamStart + 0.20;              // wait for box fade-in
+        const typeEnd   = typeStart + typingDur;
+        const dotsStart = typeEnd + 0.30;
+        const dotInterval = 0.40;
+        const typed = document.getElementById('typed');
+        const cursor = document.getElementById('cursor');
+        if (tl < typeStart) {
+          typed.textContent = '';
+          cursor.style.opacity = 0;
+        } else if (tl < typeEnd) {
+          const chars = Math.floor((tl - typeStart) * charsPerSec);
+          typed.textContent = headerText.slice(0, chars);
+          cursor.style.opacity = (Math.floor(tl * 4) % 2) === 0 ? 1 : 0.25;
+        } else if (tl < dotsStart) {
+          typed.textContent = headerText;
+          cursor.style.opacity = (Math.floor(tl * 4) % 2) === 0 ? 1 : 0.25;
+        } else {
+          const dotsAppeared = Math.min(3, Math.floor((tl - dotsStart) / dotInterval) + 1);
+          typed.textContent = headerText + '.'.repeat(dotsAppeared);
+          cursor.style.opacity = (Math.floor(tl * 4) % 2) === 0 ? 1 : 0.25;
+        }
+      }
+    }
+
+    // BEAT 4 — SOLUTION (heading fades earlier; tighter spotlight rotation)
+    {
+      const vis = beatVis(t, PHASE.SOL_IN, PHASE.SOL_OUT, 'slideRight');
+      const el = document.getElementById('bSol');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.SOL_IN;
+
+        const head = el.querySelector('.head');
+        const heading = el.querySelector('.heading');
+        // Heading stays visible for the entire beat — it's the throughline,
+        // not just a setup. Beat-level slideRight transition handles the exit.
+        head.style.opacity    = fade(tl, 0.15, 0.85);
+        heading.style.opacity = fade(tl, 0.40, 1.20);
+
+        const panels = [
+          { id: 'p1', start: 1.10, hot: [PHASE.SOL_DRAFTER  - PHASE.SOL_IN, PHASE.SOL_BULLETS  - PHASE.SOL_IN] },
+          { id: 'p2', start: 2.50, hot: [PHASE.SOL_BULLETS  - PHASE.SOL_IN, PHASE.SOL_TIMELINE - PHASE.SOL_IN] },
+          { id: 'p3', start: 3.90, hot: [PHASE.SOL_TIMELINE - PHASE.SOL_IN, PHASE.SOL_OUT      - PHASE.SOL_IN] },
+        ];
+        for (const cfg of panels) {
+          const node = document.getElementById(cfg.id);
+          const local = tl - cfg.start;
+          const inOp = fade(local, 0, 0.85, easeOutBack);
+          node.style.opacity = clamp01(inOp);
+          node.style.transform = `translateX(${(1 - clamp01(inOp)) * -60}px)`;
+          const isHot = tl >= cfg.hot[0] && tl <= cfg.hot[1];
+          if (isHot) node.classList.add('hot');
+          else node.classList.remove('hot');
+        }
+      }
+    }
+
+    // BEAT 5 — PAYOFF
+    {
+      const vis = beatVis(t, PHASE.PAY_IN, PHASE.PAY_OUT, 'fade');
+      const el = document.getElementById('bPay');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.PAY_IN;
+
+        const reveal = document.getElementById('reveal');
+        const rk = fade(tl, 0.10, 1.40, easeOut);
+        reveal.style.opacity = rk * 0.5 * (1 - fade(tl, 1.20, 2.00));
+        const targetScale = 24;
+        reveal.style.transform = `translate(-50%, -50%) scale(${rk * targetScale})`;
+
+        const ck = document.getElementById('check');
+        const ckOp = fade(tl, 0.50, 1.20, easeOutBack);
+        ck.style.opacity = ckOp;
+        ck.style.transform = `scale(${0.6 + ckOp * 0.4})`;
+
+        const lab = el.querySelector('.label');
+        lab.style.opacity = fade(tl, 1.10, 1.85);
+
+        const sub = el.querySelector('.sub');
+        sub.style.opacity = fade(tl, 1.55, 2.25);
+
+        const chipStarts = [2.10, 2.35, 2.60, 2.85];
+        ['st1','st2','st3','st4'].forEach((id, i) => {
+          const chip = document.getElementById(id);
+          const op = fade(tl, chipStarts[i], chipStarts[i] + 0.55);
+          chip.style.opacity = op;
+          chip.style.transform = `translateY(${(1 - op) * 8}px)`;
+        });
+      }
+    }
+
+    // BEAT 6 — CTA
+    {
+      const vis = beatVis(t, PHASE.CTA_IN, PHASE.CTA_OUT, 'slideUp');
+      const el = document.getElementById('bCta');
+      applyBeat(el, vis);
+      if (vis.active) {
+        const tl = t - PHASE.CTA_IN;
+        const lockup = el.querySelector('.lockup-large');
+        const tg     = el.querySelector('.tag');
+        const u      = el.querySelector('.url');
+        const lOp = fade(tl, 0.20, 1.10, easeOutBack);
+        lockup.style.opacity = lOp;
+        lockup.style.transform = `translateY(${(1 - lOp) * 14}px)`;
+        tg.style.opacity = fade(tl, 0.85, 1.60);
+        u.style.opacity  = fade(tl, 1.50, 2.20);
+      }
+    }
+  }
+
+  // recorder hooks
+  let resolveReady;
+  window.__atelierReady = new Promise((r) => { resolveReady = r; });
+  window.__atelierAdvance = render;
+
+  const stage = document.getElementById('stage');
+  const scale = (typeof window.__atelierScale === 'number' && window.__atelierScale > 0)
+    ? window.__atelierScale : 1.5;
+  stage.style.transform = `scale(${scale})`;
+  document.body.style.width  = `${720 * scale}px`;
+  document.body.style.height = `${720 * scale}px`;
+
+  await document.fonts.ready;
+  resolveReady();
+
+  if (!window.__atelierDriven) {
+    let start = performance.now();
+    function tick() {
+      const elapsed = ((performance.now() - start) / 1000) % DURATION_SEC;
+      render(elapsed);
+      requestAnimationFrame(tick);
+    }
+    tick();
+  } else {
+    render(0);
+  }
+</script>
+</body>
+</html>
