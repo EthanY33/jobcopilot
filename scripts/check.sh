@@ -18,13 +18,12 @@ check() {
   echo "== $1"
   "${@:2}" || failed+=("$1")
 }
-turbo() { pnpm exec turbo run "$1" --continue --output-logs=errors-only --log-prefix=none; }
 
 check "dependencies" pnpm install --frozen-lockfile
-check "lint" turbo lint
-check "types" turbo typecheck
-check "tests" turbo test
-check "build" turbo build
+# One task graph shares the uncached Prisma generation. Keep the web tasks
+# serial so lint and type checking never read .next while the build writes it.
+check "lint, types, tests and build" pnpm exec turbo run lint typecheck test build \
+  --concurrency=1 --continue --output-logs=errors-only --log-prefix=none
 
 echo
 if [ ${#failed[@]} -gt 0 ]; then
